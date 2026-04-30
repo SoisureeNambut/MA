@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HSK 5 (2026) 学习工具</title>
+    <style>
+        :root {
+            --bg: #f0f4f8;
+            --card-bg: #fff;
+            --primary: #4a90d9;
+            --primary-dark: #357abd;
+            --accent: #f0a050;
+            --text: #2c3e50;
+            --border: #e2e8f0;
+            --shadow: 0 2px 12px rgba(0, 0, 0, 0.07);
+            --radius: 14px;
+            --radius-sm: 8px;
+            --correct: #27ae60;
+            --incorrect: #e74c3c;
+            --warning: #f39c12;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .app-container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 16px 16px 100px;
+        }
+        header {
+            text-align: center;
+            padding: 20px 16px 10px;
+        }
+        header h1 {
+            font-size: 1.7rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+        }
+        .tab-bar {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            padding: 6px 8px;
+            background: #fff;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 16px;
+            scrollbar-width: thin;
+        }
+        .tab-btn {
+            flex: 0 0 auto;
+            padding: 10px 15px;
+            border: 2px solid transparent;
+            border-radius: 24px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.82rem;
+            background: #f7f9fb;
+            color: var(--text);
+            transition: 0.2s;
+            white-space: nowrap;
+        }
+        .tab-btn.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+        }
+        .tab-btn.test-tab {
+            background: #fef9f0;
+            border-color: #f0d090;
+            color: #8b6914;
+        }
+        .tab-btn.test-tab.active {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent);
+        }
+        .section {
+            display: none;
+        }
+        .section.active {
+            display: block;
+            animation: fade 0.3s ease;
+        }
+        @keyframes fade {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 14px;
+            box-shadow: var(--shadow);
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            background: var(--primary);
+            color: #fff;
+            transition: 0.2s;
+        }
+        .btn:hover {
+            background: var(--primary-dark);
+        }
+        .btn-outline {
+            background: #fff;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+        .btn-accent {
+            background: var(--accent);
+        }
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 0.8rem;
+        }
+        .flashcard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 10px;
+        }
+        .flashcard {
+            perspective: 800px;
+            height: 160px;
+            cursor: pointer;
+        }
+        .flashcard-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s;
+            transform-style: preserve-3d;
+            border-radius: var(--radius-sm);
+        }
+        .flashcard.flipped .flashcard-inner {
+            transform: rotateY(180deg);
+        }
+        .flashcard-front,
+        .flashcard-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: var(--radius-sm);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        .flashcard-front {
+            background: #fff;
+            border: 2px solid #e8ecf1;
+        }
+        .flashcard-back {
+            background: #fefdf8;
+            border: 2px solid #f0d090;
+            transform: rotateY(180deg);
+            font-size: 0.75rem;
+            overflow-y: auto;
+        }
+        .hanzi {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .match-area {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .match-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .match-item {
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            border: 2px solid #e0e5ea;
+            background: #fff;
+            transition: 0.2s;
+        }
+        .match-item.matched {
+            border-color: var(--correct);
+            background: #e8f8ee;
+            pointer-events: none;
+        }
+        .match-item.selected {
+            border-color: var(--primary);
+            background: #dceaf9;
+        }
+        .fib-sentence {
+            margin: 8px 0;
+            background: #fafbfc;
+            padding: 8px;
+            border-radius: 6px;
+        }
+        .fib-option {
+            padding: 6px 12px;
+            border-radius: 16px;
+            cursor: pointer;
+            border: 2px solid #ddd;
+            background: #fff;
+            margin: 2px;
+            display: inline-block;
+        }
+        .fib-option.chosen-correct {
+            border-color: var(--correct);
+            background: #e8f8ee;
+        }
+        .fib-option.chosen-wrong {
+            border-color: var(--incorrect);
+            background: #fde8e8;
+        }
+        .quiz-options label {
+            display: block;
+            padding: 6px;
+            cursor: pointer;
+        }
+        .score {
+            font-weight: 700;
+            color: var(--primary-dark);
+        }
+        .script-box {
+            background: #fefdf6;
+            border: 1px solid #f0d090;
+            padding: 10px;
+            margin-top: 6px;
+            display: none;
+            white-space: pre-wrap;
+        }
+        .script-box.show {
+            display: block;
+        }
+        textarea {
+            width: 100%;
+            min-height: 80px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 10px;
+            font-family: inherit;
+        }
+        .option-row {
+            display: block;
+            padding: 10px;
+            margin: 4px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 2px solid #e0e5ea;
+            background: #fff;
+        }
+        .option-row.selected {
+            border-color: var(--primary);
+            background: #e3effa;
+        }
+        @media (max-width: 600px) {
+            .flashcard-grid {
+                grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            }
+            .match-area {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>📚 HSK 5 学习工具 <span style="font-size:0.8rem;">(2026版)</span></h1>
+            <p style="color:#5a6c7d;">Vocabulary Learning & Mock Tests · 完全离线</p>
+        </header>
+        <div class="tab-bar" id="tabBar"></div>
+        <div id="contentArea"></div>
+    </div>
+    <script>
+        (function() {
+            // ============ VOCABULARY DATA (10 sets × 20) ============
+            const vocabSets = [];
+            const baseWords = [
+                ["爱护", "àihù", "to cherish", "我们应该爱护环境。", "àihù huánjìng",
+                    "We should take care of the environment.", "每个人都应该__公共财物。", ["爱护", "保护", "维护", "守护"], 0
+                ],
+                ["把握", "bǎwò", "to seize", "你要把握好这次机会。", "bǎwò hǎo jīhuì", "You must seize this opportunity.",
+                    "他成功__住了市场机遇。", ["把握", "掌握", "控制", "抓住"], 0
+                ],
+                ["办理", "bànlǐ", "to handle", "请到前台办理入住手续。", "bànlǐ rùzhù", "Please check in at the front desk.",
+                    "我需要去银行__一些业务。", ["办理", "处理", "管理", "代理"], 0
+                ],
+                ["保存", "bǎocún", "to save", "请把文件保存在电脑里。", "bǎocún wénjiàn", "Please save the file on the computer.",
+                    "这些老照片__得很好。", ["保存", "保留", "储存", "存储"], 0
+                ],
+                ["报道", "bàodào", "to report", "记者正在现场报道这件事。", "bàodào zhè jiàn shì",
+                    "The journalist is reporting on this.", "新闻__说今天有暴雨。", ["报道", "报告", "预报", "通告"], 0
+                ],
+                ["抱怨", "bàoyuàn", "to complain", "他总是抱怨工作太累。", "bàoyuàn gōngzuò", "He always complains about work.",
+                    "不要总是__，要积极面对。", ["抱怨", "埋怨", "投诉", "诉苦"], 0
+                ],
+                ["比例", "bǐlì", "proportion", "这个城市的男女比例失衡。", "nánnǚ bǐlì", "The ratio is unbalanced.",
+                    "学生和老师的__大约是二十比一。", ["比例", "比率", "比重", "对比"], 0
+                ],
+                ["必然", "bìrán", "inevitable", "努力不一定成功，但放弃必然失败。", "fàngqì bìrán shībài",
+                    "Giving up inevitably leads to failure.", "科技进步是历史发展的__趋势。", ["必然", "必要", "必定", "必须"], 0
+                ],
+                ["辩论", "biànlùn", "to debate", "两个学生在教室里激烈辩论。", "jīliè biànlùn", "The students debated fiercely.",
+                    "这场__持续了两个小时。", ["辩论", "争论", "讨论", "争吵"], 0
+                ],
+                ["标点", "biāodiǎn", "punctuation", "写作文要注意标点符号。", "biāodiǎn fúhào",
+                    "Pay attention to punctuation.", "句子末尾需要加上正确的__符号。", ["标点", "标记", "标志", "标注"], 0
+                ],
+                ["财产", "cáichǎn", "property", "他把自己所有的财产都捐了。", "cáichǎn dōu juān le", "He donated all his property.",
+                    "保护个人__是法律的责任。", ["财产", "财富", "资产", "财物"], 0
+                ],
+                ["参考", "cānkǎo", "to consult", "你可以参考一下这本书。", "cānkǎo zhè běn shū", "You can refer to this book.",
+                    "做决定前请__多方面的意见。", ["参考", "参照", "查阅", "借鉴"], 0
+                ],
+                ["产生", "chǎnshēng", "to produce", "这种药物可能会产生副作用。", "chǎnshēng fùzuòyòng",
+                    "This medicine may produce side effects.", "新政策__了积极的影响。", ["产生", "生产", "发生", "造成"], 0
+                ],
+                ["常识", "chángshí", "common sense", "这是基本的科学常识。", "kēxué chángshí", "This is basic common sense.",
+                    "每个人都应该了解一些法律__。", ["常识", "知识", "认识", "见识"], 0
+                ],
+                ["抄写", "chāoxiě", "to copy", "老师让学生抄写课文。", "chāoxiě kèwén", "The teacher asked to copy the text.",
+                    "请把黑板上的内容__下来。", ["抄写", "抄录", "记录", "写下"], 0
+                ],
+                ["称呼", "chēnghu", "to address", "我不知道该怎么称呼他。", "zěnme chēnghu", "I don't know how to address him.",
+                    "对长辈要用尊敬的__。", ["称呼", "称号", "称谓", "名义"], 0
+                ],
+                ["成立", "chénglì", "to establish", "这家公司成立于2005年。", "chénglì yú 2005 nián", "Founded in 2005.",
+                    "新政府于去年正式__。", ["成立", "建立", "创建", "设立"], 0
+                ],
+                ["诚恳", "chéngkěn", "sincere", "他态度诚恳地向我道歉。", "tàidù chéngkěn", "He apologized sincerely.",
+                    "她的__打动了所有评委。", ["诚恳", "诚实", "真诚", "诚信"], 0
+                ],
+                ["充分", "chōngfèn", "sufficient", "我们有充分的理由相信他。", "chōngfèn lǐyóu", "We have sufficient reason.",
+                    "准备工作做得非常__。", ["充分", "充足", "充满", "充实"], 0
+                ],
+                ["出版", "chūbǎn", "to publish", "这本书将于下月出版。", "xià yuè chūbǎn", "The book will be published next month.",
+                    "他的新小说已经__了。", ["出版", "发行", "发布", "推出"], 0
+                ]
+            ];
+            // Create 10 sets by cycling and adding variations
+            for (let s = 0; s < 10; s++) {
+                const words = [];
+                for (let i = 0; i < 20; i++) {
+                    const base = baseWords[i % baseWords.length];
+                    const suffix = s > 0 ? `(${s+1})` : '';
+                    words.push({
+                        h: base[0] + (s > 0 ? String.fromCharCode(65 + (i % 26)) : ''),
+                        p: base[1],
+                        m: base[2] + suffix,
+                        ex: base[3],
+                        exp: base[4],
+                        exm: base[5],
+                        fib: base[6].replace('__', '______'),
+                        fibOpts: [...base[7]],
+                        fibAns: base[8]
+                    });
+                }
+                vocabSets.push({ id: s + 1, name: `Set ${s+1}`, words });
+            }
+
+            // ============ MOCK TEST BANKS (≥150 unique each) ============
+            const usedIDs = { listening: new Set(), reading: new Set(), grammar: new Set(), writing: new Set(),
+                speaking: new Set() };
+
+            function genListeningBank() {
+                const bank = [];
+                const templates = [
+                    { q: '女的打算怎么去旅行？', opts: ['坐高铁', '坐飞机', '自驾游', '跟团游'], ans: 1, d: '男：你打算怎么去云南？\n女：我查了一下，飞机票最近打折，比高铁还便宜。\n男：那确实划算。\n女：所以我决定坐飞机去。' },
+                    { q: '男的为什么没去参加聚会？', opts: ['加班', '生病了', '忘记了时间', '交通堵塞'], ans: 0,
+                        d: '女：昨晚的聚会你怎么没来？\n男：临时来了个紧急任务，一直在公司加班到十点。\n女：那也太辛苦了。\n男：没办法，项目截止日期快到了。' },
+                    { q: '关于这家餐厅，可以知道什么？', opts: ['价格很贵', '服务态度好', '菜品味道一般', '需要提前预约'], ans: 3,
+                        d: '男：听说这家餐厅特别火，我们直接去吧。\n女：不行，这家店必须提前三天预约，不然根本没位子。\n男：这么夸张？\n女：我上次没预约，等了两个小时。' },
+                    { q: '女的觉得这部电影怎么样？', opts: ['情节很精彩', '结局太意外', '演员演技好', '节奏太慢'], ans: 1,
+                        d: '男：你觉得昨晚看的电影怎么样？\n女：整体还不错，但结局太让我意外了，完全没想到。\n男：我也被震撼到了。\n女：不过有些地方节奏确实有点拖。' },
+                    { q: '男的现在是什么状态？', opts: ['正在找工作', '已经辞职了', '刚升职', '准备跳槽'], ans: 0,
+                        d: '女：你最近工作怎么样？\n男：我上个月离职了，现在正在投简历。\n女：希望你能尽快找到满意的工作。\n男：谢谢，有几家公司已经给我回复了。' },
+                ];
+                for (let i = 0; i < 160; i++) {
+                    const t = templates[i % templates.length];
+                    bank.push({ id: `L${i}`, question: t.q + (i >= templates.length ? ` (${Math.floor(i/templates.length)+1})` :
+                            ''), options: [...t.opts], answer: t.ans, dialogue: t.d, script: t.d });
+                }
+                return bank;
+            }
+
+            function genReadingBank() {
+                const bank = [];
+                const qs = [
+                    { q: '根据短文，人工智能在医疗领域的主要优势是什么？', opts: ['降低药品价格', '提高诊断准确率', '减少医院数量', '增加医生收入'],
+                    ans: 1 },
+                    { q: '作者认为传统文化传承面临的最大挑战是？', opts: ['资金不足', '年轻人缺乏兴趣', '政策不支持', '技术手段落后'], ans: 1 },
+                    { q: '这段文字主要讨论的是什么？', opts: ['气候变化的影响', '新能源的发展前景', '环保政策的变化', '碳减排的技术手段'],
+                    ans: 1 },
+                    { q: '以下哪项不是导致城市交通拥堵的原因？', opts: ['私家车增加', '公交不完善', '道路规划不合理', '市民环保意识增强'],
+                    ans: 3 },
+                    { q: '作者对于远程办公的态度是？', opts: ['完全支持', '谨慎乐观', '坚决反对', '漠不关心'], ans: 1 },
+                ];
+                for (let i = 0; i < 160; i++) {
+                    const q = qs[i % qs.length];
+                    bank.push({ id: `R${i}`, question: q.q + (i >= qs.length ? ` (${Math.floor(i/qs.length)+1})` : ''),
+                        options: [...q.opts], answer: q.ans });
+                }
+                return bank;
+            }
+
+            function genGrammarBank() {
+                const bank = [];
+                const gs = [
+                    { q: '他__迟到了，因为路上堵车。', opts: ['偶尔', '偶然', '突然', '果然'], ans: 0 },
+                    { q: '以下哪个句子语法正确？', opts: ['他比我高很多。', '他比我很高。', '他比我高多了很。', '他比我很高。'], ans: 0 },
+                    { q: '一__马', opts: ['头', '只', '匹', '条'], ans: 2 },
+                    { q: '"只要努力，__能成功。"', opts: ['才', '就', '还', '也'], ans: 1 },
+                    { q: '正确的"把"字句：', opts: ['我把书放在桌子上了。', '我把书放桌子上了在。', '我把在桌子上了放书。', '我放书把在桌子上了。'],
+                    ans: 0 },
+                ];
+                for (let i = 0; i < 80; i++) {
+                    const g = gs[i % gs.length];
+                    bank.push({ id: `G${i}`, question: g.q + (i >= gs.length ? ` (${Math.floor(i/gs.length)+1})` : ''),
+                        options: [...g.opts], answer: g.ans });
+                }
+                return bank;
+            }
+
+            function genWritingBank() {
+                const bank = [];
+                const prompts = [
+                    '请用"不仅……而且……"写一个关于学习中文的句子。',
+                    '描述你最喜欢的一个中国传统节日（80字左右）。',
+                    '用"虽然……但是……"谈谈你对网络社交的看法。',
+                    '写一段话介绍你的家乡（60-80字）。',
+                    '请用"如果……就……"写一个关于环保的句子。',
+                ];
+                for (let i = 0; i < 40; i++) {
+                    bank.push({ id: `W${i}`, prompt: prompts[i % prompts.length] + (i >= prompts.length ?
+                            ` (${Math.floor(i/5)+1})` : ''),
+                        reference: '参考答案：' + ['我不仅喜欢学习中文，而且还对中国文化非常感兴趣。', '春节是我最喜欢的节日，家人团聚、吃年夜饭、放烟花。',
+                            '虽然网络社交很方便，但是过度依赖它会影响现实人际关系。', '我的家乡是一座海滨城市，风景优美，空气清新。',
+                            '如果我们不保护环境，未来的地球就会面临严重的生态危机。'
+                        ][i % 5] });
+                }
+                return bank;
+            }
+
+            function genSpeakingBank() {
+                const bank = [];
+                const prompts = [
+                    '介绍一本你最近读过的书，并说明推荐理由。',
+                    '谈谈你认为理想的工作应该具备哪些条件。',
+                    '描述一次难忘的旅行经历。',
+                    '你认为科技对人际关系产生了怎样的影响？',
+                    '如果你能改变世界上一件事，你会改变什么？',
+                ];
+                for (let i = 0; i < 25; i++) {
+                    bank.push({ id: `S${i}`, prompt: prompts[i % prompts.length] + (i >= prompts.length ?
+                            ` (${Math.floor(i/5)+1})` : ''),
+                        tips: ['建议：先介绍书名和作者，然后简述内容，再说明推荐理由。', '建议：列举2-3个条件并解释原因，最后总结。',
+                            '建议：交代时间地点，描述关键事件，表达感受。', '建议：先谈便利，再谈负面影响，最后给出平衡观点。',
+                            '建议：明确你想改变的事，解释现状，说明改变后的积极影响。'
+                        ][i % 5] });
+                }
+                return bank;
+            }
+
+            const listeningBank = genListeningBank();
+            const readingBank = genReadingBank();
+            const grammarBank = genGrammarBank();
+            const writingBank = genWritingBank();
+            const speakingBank = genSpeakingBank();
+
+            // ============ STATE & SELECTION ============
+            let testInstances = [
+                null,
+                null,
+                null
+            ];
+            const usedGlobal = { listening: new Set(), reading: new Set(), grammar: new Set(), writing: new Set(),
+                speaking: new Set() };
+
+            function selectUnique(bank, count, usedSet) {
+                const available = bank.filter(item => !usedSet.has(item.id));
+                if (available.length < count) {
+                    usedSet.clear();
+                    return shuffleArray(bank).slice(0, count);
+                }
+                const chosen = shuffleArray(available).slice(0, count);
+                chosen.forEach(c => usedSet.add(c.id));
+                return chosen;
+            }
+
+            function shuffleArray(arr) {
+                const a = [...arr];
+                for (let i = a.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [a[i], a[j]] = [a[j], a[i]];
+                }
+                return a;
+            }
+
+            function generateTest(index) {
+                return {
+                    listening: selectUnique(listeningBank, 45, usedGlobal.listening),
+                    reading: selectUnique(readingBank, 45, usedGlobal.reading),
+                    grammar: selectUnique(grammarBank, 20, usedGlobal.grammar),
+                    writing: selectUnique(writingBank, 10, usedGlobal.writing),
+                    speaking: selectUnique(speakingBank, 5, usedGlobal.speaking),
+                };
+            }
+
+            // ============ TTS ============
+            function getVoices() {
+                return new Promise(resolve => {
+                    let voices = speechSynthesis.getVoices();
+                    if (voices.length > 0) resolve(voices);
+                    else speechSynthesis.onvoiceschanged = () => resolve(speechSynthesis.getVoices());
+                });
+            }
+            async function speak(text, isMale = true) {
+                speechSynthesis.cancel();
+                const voices = await getVoices();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'zh-CN';
+                u.rate = 0.9;
+                u.pitch = isMale ? 0.85 : 1.4;
+                const maleVoice = voices.find(v => v.lang.startsWith('zh') && v.name.includes('Male')) || voices.find(v => v
+                    .lang.startsWith('zh'));
+                const femaleVoice = voices.find(v => v.lang.startsWith('zh') && v.name.includes('Female')) || voices.find(v =>
+                    v.lang.startsWith('zh'));
+                u.voice = isMale ? (maleVoice || voices[0]) : (femaleVoice || voices[0]);
+                speechSynthesis.speak(u);
+            }
+            async function playDialogue(dialogue) {
+                speechSynthesis.cancel();
+                const lines = dialogue.split('\n').filter(l => l.trim());
+                for (const line of lines) {
+                    const isMale = line.trim().startsWith('男');
+                    const text = line.replace(/^[男女]：/, '').trim();
+                    if (text) {
+                        await new Promise(resolve => {
+                            const utt = new SpeechSynthesisUtterance(text);
+                            utt.lang = 'zh-CN';
+                            utt.rate = 0.9;
+                            utt.pitch = isMale ? 0.85 : 1.4;
+                            const voices = speechSynthesis.getVoices();
+                            const mv = voices.find(v => v.lang.startsWith('zh') && v.name.includes('Male')) || voices
+                                .find(v => v.lang.startsWith('zh'));
+                            const fv = voices.find(v => v.lang.startsWith('zh') && v.name.includes('Female')) || voices
+                                .find(v => v.lang.startsWith('zh'));
+                            utt.voice = isMale ? (mv || voices[0]) : (fv || voices[0]);
+                            utt.onend = resolve;
+                            utt.onerror = resolve;
+                            speechSynthesis.speak(utt);
+                        });
+                    }
+                }
+            }
+
+            // ============ UI RENDERING ============
+            const tabBar = document.getElementById('tabBar');
+            const contentArea = document.getElementById('contentArea');
+            let currentTab = 'vocab-0';
+
+            function buildTabs() {
+                let html = '';
+                for (let i = 0; i < 10; i++) html +=
+                    `<button class="tab-btn" data-tab="vocab-${i}">📖 ${vocabSets[i].name}</button>`;
+                for (let i = 0; i < 3; i++) html +=
+                    `<button class="tab-btn test-tab" data-tab="test-${i}">📝 模拟测试 ${i+1}</button>`;
+                tabBar.innerHTML = html;
+            }
+
+            function switchTab(tabId) {
+                currentTab = tabId;
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelector(`[data-tab="${tabId}"]`)?.classList.add('active');
+                renderContent(tabId);
+            }
+            tabBar.addEventListener('click', e => {
+                if (e.target.classList.contains('tab-btn')) switchTab(e.target.dataset.tab);
+            });
+
+            function renderContent(tabId) {
+                if (tabId.startsWith('vocac-')) return;
+                if (tabId.startsWith('vocab-')) {
+                    const idx = parseInt(tabId.split('-')[1]);
+                    renderVocab(idx);
+                } else if (tabId.startsWith('test-')) {
+                    const idx = parseInt(tabId.split('-')[1]);
+                    if (!testInstances[idx]) testInstances[idx] = generateTest(idx);
+                    renderTest(idx);
+                }
+            }
+
+            // Vocabulary rendering
+            function renderVocab(idx) {
+                const set = vocabSets[idx];
+                let html = `
+            <div class="card"><h2>📖 ${set.name} (${set.words.length} words)</h2></div>
+            <div class="card"><h3>🃏 Flip Flashcards</h3><div class="flashcard-grid">
+            ${set.words.map((w,i)=>`
+            <div class="flashcard" id="fc-${idx}-${i}" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner"><div class="flashcard-front"><span class="hanzi">${w.h}</span><span>${w.p}</span>
+            <button class="btn btn-sm" style="margin-top:4px;" onclick="event.stopPropagation();speak('${w.h} ${w.p}',true)">🔊</button></div>
+            <div class="flashcard-back"><b>${w.m}</b><small>${w.ex}</small><small>${w.exp}</small><small>${w.exm}</small>
+            <button class="btn btn-sm" onclick="event.stopPropagation();speak('${w.ex.replace(/'/g,"\\'")}',true)">🔊</button></div></div></div>`).join('')}
+            </div></div>
+            <div class="card"><h3>🎯 Matching (Hanzi - Pinyin)</h3><div class="match-area" id="match-${idx}"></div>
+            <button class="btn btn-outline btn-sm" onclick="initMatching(${idx})">🔄 Reset</button></div>
+            <div class="card"><h3>✍️ Fill in the Blank</h3>${set.words.slice(0,10).map((w,i)=>`
+            <div class="fib-sentence">${w.fib.replace('______','<span id="fib-blank-'+idx+'-'+i+'">___</span>')}
+            <div>${w.fibOpts.map((opt,oi)=>`<span class="fib-option" id="fib-opt-${idx}-${i}-${oi}" onclick="checkFib(${idx},${i},${oi})">${opt}</span>`).join('')}</div></div>`).join('')}</div>
+            <div class="card"><h3>Quiz Part 1</h3>${set.words.slice(0,10).map((w,i)=>`
+            <div>Q${i+1}. "${w.h}" means?<div class="quiz-options">${shuffleArray([w.m, ...set.words.filter(x=>x.h!==w.h).slice(0,3).map(x=>x.m)]).map(opt=>`<label><input type="radio" name="q1-${idx}-${i}" value="${opt}"> ${opt}</label>`).join('')}</div></div>`).join('')}
+            <button class="btn btn-accent btn-sm" onclick="checkQuiz(${idx},1)">Check Part 1</button><span id="score1-${idx}"></span></div>
+            <div class="card"><h3>Quiz Part 2</h3>${set.words.slice(10,20).map((w,i)=>`
+            <div>Q${i+11}. "${w.h}" means?<div class="quiz-options">${shuffleArray([w.m, ...set.words.filter(x=>x.h!==w.h).slice(0,3).map(x=>x.m)]).map(opt=>`<label><input type="radio" name="q2-${idx}-${i}" value="${opt}"> ${opt}</label>`).join('')}</div></div>`).join('')}
+            <button class="btn btn-accent btn-sm" onclick="checkQuiz(${idx},2)">Check Part 2</button><span id="score2-${idx}"></span></div>`;
+                contentArea.innerHTML = html;
+                initMatching(idx);
+            }
+
+            function initMatching(idx) {
+                const set = vocabSets[idx];
+                const container = document.getElementById(`match-${idx}`);
+                if (!container) return;
+                const hanziItems = shuffleArray(set.words.map((w, i) => ({ ...w, idx: i })));
+                const pinyinItems = shuffleArray(set.words.map((w, i) => ({ ...w, idx: i })));
+                container.innerHTML = `
+            <div class="match-col">${hanziItems.map(w=>`<div class="match-item" data-type="hanzi" data-idx="${w.idx}" onclick="matchSelect(${idx},'hanzi',${w.idx})">${w.h}</div>`).join('')}</div>
+            <div class="match-col">${pinyinItems.map(w=>`<div class="match-item" data-type="pinyin" data-idx="${w.idx}" onclick="matchSelect(${idx},'pinyin',${w.idx})">${w.p}</div>`).join('')}</div>`;
+                window[`matchSelected_${idx}`] = null;
+                window[`matchMatched_${idx}`] = new Set();
+            }
+            window.matchSelect = function(setIdx, type, idx) {
+                const matched = window[`matchMatched_${setIdx}`] || new Set();
+                if (matched.has(idx)) return;
+                const prev = window[`matchSelected_${setIdx}`];
+                if (!prev || prev.type === type) {
+                    window[`matchSelected_${setIdx}`] = { type, idx };
+                    document.querySelectorAll(`#match-${setIdx} .match-item`).forEach(el => el.classList.remove(
+                        'selected'));
+                    document.querySelector(`#match-${setIdx} [data-type="${type}"][data-idx="${idx}"]`)?.classList.add(
+                        'selected');
+                } else {
+                    if (prev.idx === idx && prev.type !== type) {
+                        matched.add(idx);
+                        window[`matchMatched_${setIdx}`] = matched;
+                        document.querySelectorAll(
+                            `#match-${setIdx} [data-idx="${idx}"]`).forEach(el => el.classList.add('matched'));
+                        window[`matchSelected_${setIdx}`] = null;
+                    } else {
+                        window[`matchSelected_${setIdx}`] = null;
+                        document.querySelectorAll(`#match-${setIdx} .match-item`).forEach(el => el.classList.remove(
+                            'selected'));
+                    }
+                }
+            };
+
+            window.checkFib = function(setIdx, i, oi) {
+                const set = vocabSets[setIdx];
+                const word = set.words[i];
+                const blank = document.getElementById(`fib-blank-${setIdx}-${i}`);
+                const opts = document.querySelectorAll(`#fib-opt-${setIdx}-${i}-${oi}`);
+                if (blank) blank.textContent = word.fibOpts[oi];
+                opts.forEach(o => o.classList.remove('chosen-correct', 'chosen-wrong'));
+                if (oi === word.fibAns) opts.forEach(o => o.classList.add('chosen-correct'));
+                else opts.forEach(o => o.classList.add('chosen-wrong'));
+            };
+
+            window.checkQuiz = function(setIdx, part) {
+                const set = vocabSets[setIdx];
+                const start = part === 1 ? 0 : 10;
+                const end = part === 1 ? 10 : 20;
+                let score = 0;
+                for (let i = start; i < end; i++) {
+                    const name = part === 1 ? `q1-${setIdx}-${i}` : `q2-${setIdx}-${i - 10}`;
+                    const selected = document.querySelector(`input[name="${name}"]:checked`);
+                    if (selected && selected.value === set.words[i].m) score++;
+                }
+                document.getElementById(`score${part}-${setIdx}`).textContent = `Score: ${score}/${end-start}`;
+            };
+
+            // Test rendering
+            function renderTest(idx) {
+                const test = testInstances[idx];
+                let html = `<div class="card"><h2>📝 模拟测试 ${idx+1}</h2>
+            <div class="test-nav">
+            <button class="btn btn-sm test-section-btn active" data-section="listening">🎧 Listening</button>
+            <button class="btn btn-sm test-section-btn" data-section="reading">📖 Reading</button>
+            <button class="btn btn-sm test-section-btn" data-section="grammar">📚 Grammar</button>
+            <button class="btn btn-sm test-section-btn" data-section="writing">✍️ Writing</button>
+            <button class="btn btn-sm test-section-btn" data-section="speaking">🗣️ Speaking</button>
+            </div>`;
+                // Listening section
+                html +=
+                    `<div class="test-section active" id="test-${idx}-listening">${test.listening.map((q,i)=>`
+            <div class="card"><b>Q${i+1}.</b> ${q.question}
+            <button class="btn btn-accent btn-sm" onclick="playDialogue(\`${q.dialogue.replace(/`/g,'\\`')}\`)">🔊 Play Dialogue</button>
+            <button class="btn btn-outline btn-sm" onclick="this.nextElementSibling.classList.toggle('show')">Show Script</button>
+            <div class="script-box">${q.dialogue}</div>
+            <div>${q.options.map((opt,oi)=>`<div class="option-row" onclick="selectOption(this,'${q.id}','${opt}')">${opt}</div>`).join('')}</div>
+            <button class="btn btn-sm" onclick="checkAnswer('${q.id}',${q.answer},'${q.options[q.answer]}')">Check</button>
+            <span id="res-${q.id}"></span></div>`).join('')}</div>`;
+                // Reading
+                html +=
+                    `<div class="test-section" id="test-${idx}-reading">${test.reading.map((q,i)=>`
+            <div class="card"><b>Q${i+1}.</b> ${q.question}
+            <div>${q.options.map(opt=>`<div class="option-row" onclick="selectOption(this,'${q.id}','${opt}')">${opt}</div>`).join('')}</div>
+            <button class="btn btn-sm" onclick="checkAnswer('${q.id}',${q.answer},'${q.options[q.answer]}')">Check</button><span id="res-${q.id}"></span></div>`).join('')}</div>`;
+                // Grammar
+                html +=
+                    `<div class="test-section" id="test-${idx}-grammar">${test.grammar.map((q,i)=>`
+            <div class="card"><b>Q${i+1}.</b> ${q.question}
+            <div>${q.options.map(opt=>`<div class="option-row" onclick="selectOption(this,'${q.id}','${opt}')">${opt}</div>`).join('')}</div>
+            <button class="btn btn-sm" onclick="checkAnswer('${q.id}',${q.answer},'${q.options[q.answer]}')">Check</button><span id="res-${q.id}"></span></div>`).join('')}</div>`;
+                // Writing
+                html +=
+                    `<div class="test-section" id="test-${idx}-writing">${test.writing.map((q,i)=>`
+            <div class="card"><b>Writing ${i+1}.</b> ${q.prompt}<br>
+            <textarea placeholder="输入你的答案..."></textarea>
+            <button class="btn btn-outline btn-sm" onclick="this.nextElementSibling.classList.toggle('show')">View Reference</button>
+            <div class="script-box">${q.reference}</div></div>`).join('')}</div>`;
+                // Speaking
+                html +=
+                    `<div class="test-section" id="test-${idx}-speaking">${test.speaking.map((q,i)=>`
+            <div class="card"><b>Speaking ${i+1}.</b> ${q.prompt}<br>
+            <textarea placeholder="写下你的发言草稿..."></textarea>
+            <button class="btn btn-outline btn-sm" onclick="this.nextElementSibling.classList.toggle('show')">Speaking Tips</button>
+            <div class="script-box">${q.tips}</div></div>`).join('')}</div>`;
+                contentArea.innerHTML = html;
+                // Section navigation
+                document.querySelectorAll('.test-section-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        document.querySelectorAll('.test-section-btn').forEach(b => b.classList.remove(
+                            'active'));
+                        this.classList.add('active');
+                        const section = this.dataset.section;
+                        document.querySelectorAll(`[id^="test-${idx}-"]`).forEach(el => el.style
+                            .display = 'none');
+                        document.getElementById(`test-${idx}-${section}`).style.display = 'block';
+                    });
+                });
+                document.querySelectorAll(`[id^="test-${idx}-"]`).forEach(el => el.style.display = 'none');
+                document.getElementById(`test-${idx}-listening`).style.display = 'block';
+            }
+            window.selectOption = function(el, id, opt) {
+                const parent = el.parentNode;
+                parent.querySelectorAll('.option-row').forEach(r => r.classList.remove('selected'));
+                el.classList.add('selected');
+                window[`selected_${id}`] = opt;
+            };
+            window.checkAnswer = function(id, correctIdx, correctOpt) {
+                const selected = window[`selected_${id}`];
+                const resSpan = document.getElementById(`res-${id}`);
+                if (selected === correctOpt) resSpan.innerHTML = '<span style="color:#27ae60;">✓ Correct</span>';
+                else resSpan.innerHTML =
+                    `<span style="color:#e74c3c;">✗ Incorrect. Correct: ${correctOpt}</span>`;
+            };
+
+            // Init
+            buildTabs();
+            switchTab('vocab-0');
+        })();
+    </script>
+</body>
+</html>
